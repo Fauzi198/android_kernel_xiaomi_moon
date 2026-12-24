@@ -1,4 +1,5 @@
-name: Moon Kernel - Source Check
+
+name: Moon Kernel Build
 
 on:
   workflow_dispatch:
@@ -7,23 +8,47 @@ on:
       - moon-u-oss
 
 jobs:
-  check-source:
+  build:
     runs-on: ubuntu-22.04
-
     steps:
-      - name: Checkout source
+      - name: Checkout kernel source
         uses: actions/checkout@v4
 
-      - name: Check kernel configuration
+      - name: Install dependencies
         run: |
-          echo "=== MOON KERNEL CHECK ==="
-          echo "Branch: $GITHUB_REF_NAME"
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential bc bison flex \
+            clang llvm lld \
+            gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi \
+            libssl-dev libelf-dev \
+            python3 pahole
 
-          test -f Makefile
-          test -f build.config.moon
-          test -f build.config.aarch64
-          test -f arch/arm64/configs/gki_defconfig
-          test -f arch/arm64/configs/moon_gki.fragment
+      - name: Configure kernel
+        run: |
+          mkdir -p out
+          scripts/kconfig/merge_config.sh \
+            -m -r -O out \
+            arch/arm64/configs/gki_defconfig \
+            arch/arm64/configs/moon_gki.fragment
 
-          echo "All required configuration files found."
-          echo "=== CHECK COMPLETE ==="
+          make O=out ARCH=arm64 LLVM=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            olddefconfig
+
+      - name: Compile kernel
+        run: |
+          make O=out ARCH=arm64 LLVM=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            -j2 Image.gz dtbs
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moon-Kernel-Build
+          path: |
+            out/arch/arm64/boot/Image.gz
+            out/arch/arm64/boot/dts/mediatek/mt6768.dtb

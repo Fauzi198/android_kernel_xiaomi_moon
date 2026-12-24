@@ -1,0 +1,26 @@
+name: Moon Kernel - Source Check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check-source:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check kernel configuration
+        run: |
+          echo "=== MOON KERNEL CHECK ==="
+          echo "Branch: $GITHUB_REF_NAME"
+
+          test -f Makefile
+          test -f build.config.moon
+          test -f build.config.aarch64
+          test -f arch/arm64/configs/gki_defconfig
+          test -f arch/arm64/configs/moon_gki.fragment
+
+          echo "All required configuration files found."
+          echo "=== CHECK COMPLETE ==="
